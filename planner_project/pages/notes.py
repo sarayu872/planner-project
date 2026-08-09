@@ -11,14 +11,21 @@ from models import Note, Category, NoteImage
 # -------------------------
 
 UPLOAD_FOLDER = "uploads"
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+os.makedirs(
+    UPLOAD_FOLDER,
+    exist_ok=True
+)
 
 
 # -------------------------
 # Login Check
 # -------------------------
 
-if "user_id" not in st.session_state or st.session_state.user_id is None:
+if (
+    "user_id" not in st.session_state
+    or st.session_state.user_id is None
+):
     st.warning("Please login first.")
     st.stop()
 
@@ -34,9 +41,9 @@ try:
 
     st.title("📝 Notes")
 
-    # -------------------------
-    # Load Categories
-    # -------------------------
+    # =====================================================
+    # LOAD CATEGORIES
+    # =====================================================
 
     categories = (
         db.query(Category)
@@ -47,6 +54,7 @@ try:
     )
 
     if len(categories) == 0:
+
         st.info("Create a category first.")
         st.stop()
 
@@ -55,50 +63,64 @@ try:
         for category in categories
     }
 
-    # -------------------------
-    # Create Note
-    # -------------------------
+    # =====================================================
+    # CREATE NOTE
+    # =====================================================
 
     st.subheader("Create Note")
 
-    title = st.text_input("Title")
+    title = st.text_input(
+        "Title",
+        key="new_note_title"
+    )
 
     selected_category = st.selectbox(
         "Category",
-        list(category_map.keys())
+        list(category_map.keys()),
+        key="new_note_category"
     )
 
     content = st.text_area(
         "Content",
-        height=250
+        height=250,
+        key="new_note_content"
     )
 
     image = st.file_uploader(
         "Attach Screenshot",
-        type=["png", "jpg", "jpeg"]
+        type=["png", "jpg", "jpeg"],
+        key="new_note_image"
     )
 
     # -------------------------
     # Save Note
     # -------------------------
 
-    if st.button("Save Note"):
+    if st.button(
+        "💾 Save Note",
+        key="save_new_note"
+    ):
 
         if not title.strip():
-            st.warning("Please enter a title.")
+
+            st.warning(
+                "Please enter a title."
+            )
             st.stop()
 
-        # Create note
+        # Create Note
         note = Note(
-            title=title,
+            title=title.strip(),
             content=content,
-            category_id=category_map[selected_category],
+            category_id=category_map[
+                selected_category
+            ],
             user_id=st.session_state.user_id
         )
 
         db.add(note)
 
-        # Generate note.id
+        # Generate note ID
         db.flush()
 
         # -------------------------
@@ -109,15 +131,23 @@ try:
 
             extension = image.name.split(".")[-1]
 
-            filename = f"{uuid.uuid4()}.{extension}"
+            filename = (
+                f"{uuid.uuid4()}.{extension}"
+            )
 
             image_path = os.path.join(
                 UPLOAD_FOLDER,
                 filename
             )
 
-            with open(image_path, "wb") as f:
-                f.write(image.getbuffer())
+            with open(
+                image_path,
+                "wb"
+            ) as f:
+
+                f.write(
+                    image.getbuffer()
+                )
 
             note_image = NoteImage(
                 image_path=image_path,
@@ -132,13 +162,15 @@ try:
 
         db.commit()
 
-        st.success("Note Saved!")
+        st.success(
+            "Note saved successfully! ✅"
+        )
 
         st.rerun()
 
-    # -------------------------
-    # View Notes
-    # -------------------------
+    # =====================================================
+    # VIEW NOTES
+    # =====================================================
 
     st.divider()
 
@@ -157,53 +189,340 @@ try:
 
     if len(notes) == 0:
 
-        st.info("No notes yet.")
+        st.info(
+            "No notes yet. Create your first note above!"
+        )
 
     else:
 
+        # =================================================
+        # EACH NOTE
+        # =================================================
+
         for note in notes:
 
-            with st.expander(note.title):
+            edit_key = f"edit_mode_{note.id}"
 
-                st.write(
-                    f"**Category:** {note.category.name}"
-                )
+            # ---------------------------------------------
+            # NOTE EXPANDER
+            # ---------------------------------------------
 
-                if note.content:
-                    st.write(note.content)
+            with st.expander(
+                note.title
+            ):
 
-                # Display images
-                for note_image in note.images:
+                # =================================================
+                # EDIT MODE
+                # =================================================
 
-                    if os.path.exists(
-                        note_image.image_path
-                    ):
-                        st.image(
-                            note_image.image_path
-                        )
-
-                # Delete note
-                if st.button(
-                    "Delete",
-                    key=f"delete_note_{note.id}"
+                if st.session_state.get(
+                    edit_key,
+                    False
                 ):
 
-                    # Delete image files
-                    for note_image in note.images:
+                    st.subheader(
+                        "✏️ Edit Note"
+                    )
 
-                        if os.path.exists(
-                            note_image.image_path
-                        ):
-                            os.remove(
+                    # -------------------------
+                    # Edit Title
+                    # -------------------------
+
+                    new_title = st.text_input(
+                        "Title",
+                        value=note.title,
+                        key=f"edit_title_{note.id}"
+                    )
+
+                    # -------------------------
+                    # Edit Category
+                    # -------------------------
+
+                    category_names = list(
+                        category_map.keys()
+                    )
+
+                    current_category = (
+                        note.category.name
+                    )
+
+                    if current_category in category_names:
+
+                        current_index = (
+                            category_names.index(
+                                current_category
+                            )
+                        )
+
+                    else:
+
+                        current_index = 0
+
+                    new_category = st.selectbox(
+                        "Category",
+                        category_names,
+                        index=current_index,
+                        key=f"edit_category_{note.id}"
+                    )
+
+                    # -------------------------
+                    # Edit Content
+                    # -------------------------
+
+                    new_content = st.text_area(
+                        "Content",
+                        value=note.content or "",
+                        height=250,
+                        key=f"edit_content_{note.id}"
+                    )
+
+                    # -------------------------
+                    # Existing Images
+                    # -------------------------
+
+                    if note.images:
+
+                        st.write(
+                            "**Attached Images:**"
+                        )
+
+                        for note_image in note.images:
+
+                            if os.path.exists(
                                 note_image.image_path
+                            ):
+
+                                st.image(
+                                    note_image.image_path
+                                )
+
+                    # -------------------------
+                    # Add New Image
+                    # -------------------------
+
+                    new_image = st.file_uploader(
+                        "Add another image",
+                        type=[
+                            "png",
+                            "jpg",
+                            "jpeg"
+                        ],
+                        key=f"edit_image_{note.id}"
+                    )
+
+                    # -------------------------
+                    # Save / Cancel
+                    # -------------------------
+
+                    col1, col2 = st.columns(2)
+
+                    with col1:
+
+                        if st.button(
+                            "💾 Save Changes",
+                            key=f"save_edit_{note.id}"
+                        ):
+
+                            if not new_title.strip():
+
+                                st.warning(
+                                    "Title cannot be empty."
+                                )
+
+                                st.stop()
+
+                            # Update title
+                            note.title = (
+                                new_title.strip()
                             )
 
-                    db.delete(note)
-                    db.commit()
+                            # Update content
+                            note.content = (
+                                new_content
+                            )
 
-                    st.success("Note deleted!")
+                            # Update category
+                            note.category_id = (
+                                category_map[
+                                    new_category
+                                ]
+                            )
 
-                    st.rerun()
+                            # -------------------------
+                            # Save New Image
+                            # -------------------------
+
+                            if new_image:
+
+                                extension = (
+                                    new_image.name
+                                    .split(".")[-1]
+                                )
+
+                                filename = (
+                                    f"{uuid.uuid4()}."
+                                    f"{extension}"
+                                )
+
+                                image_path = (
+                                    os.path.join(
+                                        UPLOAD_FOLDER,
+                                        filename
+                                    )
+                                )
+
+                                with open(
+                                    image_path,
+                                    "wb"
+                                ) as f:
+
+                                    f.write(
+                                        new_image.getbuffer()
+                                    )
+
+                                new_note_image = NoteImage(
+                                    image_path=image_path,
+                                    note_id=note.id
+                                )
+
+                                db.add(
+                                    new_note_image
+                                )
+
+                            db.commit()
+
+                            st.session_state[
+                                edit_key
+                            ] = False
+
+                            st.success(
+                                "Note updated successfully! ✅"
+                            )
+
+                            st.rerun()
+
+                    with col2:
+
+                        if st.button(
+                            "❌ Cancel",
+                            key=f"cancel_edit_{note.id}"
+                        ):
+
+                            st.session_state[
+                                edit_key
+                            ] = False
+
+                            st.rerun()
+
+                # =================================================
+                # NORMAL VIEW MODE
+                # =================================================
+
+                else:
+
+                    # -------------------------
+                    # Category
+                    # -------------------------
+
+                    st.write(
+                        f"**Category:** "
+                        f"{note.category.name}"
+                    )
+
+                    # -------------------------
+                    # Content
+                    # -------------------------
+
+                    if note.content:
+
+                        st.write(
+                            note.content
+                        )
+
+                    # -------------------------
+                    # Images
+                    # -------------------------
+
+                    if note.images:
+
+                        st.write(
+                            "**Attached Images:**"
+                        )
+
+                        for note_image in note.images:
+
+                            if os.path.exists(
+                                note_image.image_path
+                            ):
+
+                                st.image(
+                                    note_image.image_path
+                                )
+
+                    # =================================================
+                    # BUTTONS
+                    # =================================================
+
+                    col1, col2 = st.columns(2)
+
+                    # -------------------------
+                    # Edit Button
+                    # -------------------------
+
+                    with col1:
+
+                        if st.button(
+                            "✏️ Edit",
+                            key=f"edit_button_{note.id}"
+                        ):
+
+                            st.session_state[
+                                edit_key
+                            ] = True
+
+                            st.rerun()
+
+                    # -------------------------
+                    # Delete Button
+                    # -------------------------
+
+                    with col2:
+
+                        if st.button(
+                            "🗑️ Delete",
+                            key=f"delete_button_{note.id}"
+                        ):
+
+                            # -------------------------
+                            # Delete Images
+                            # -------------------------
+
+                            for note_image in note.images:
+
+                                if os.path.exists(
+                                    note_image.image_path
+                                ):
+
+                                    os.remove(
+                                        note_image.image_path
+                                    )
+
+                            # -------------------------
+                            # Delete Note
+                            # -------------------------
+
+                            db.delete(
+                                note
+                            )
+
+                            db.commit()
+
+                            st.success(
+                                "Note deleted successfully!"
+                            )
+
+                            st.rerun()
+
 
 finally:
 
